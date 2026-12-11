@@ -1,0 +1,262 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  name         String
+  email        String    @unique
+  passwordHash String
+  phone        String?
+  role         String    @default("SUPER_ADMIN")
+  department   String    @default("Executive")
+  assignedArea String?
+  language     String    @default("en")
+  status       String    @default("Active")
+  avatarClass  String    @default("avatar-sky")
+  lastActiveAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  registeredPartners Partner[]       @relation("RegisteredBy")
+  telecallerLeads    Lead[]          @relation("TelecallerLeads")
+  executiveLeads     Lead[]          @relation("ExecutiveLeads")
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+}
+
+model AreaMaster {
+  id        Int       @id @default(autoincrement())
+  city      String    @default("Mumbai")
+  areaName  String
+  pincode   String?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  societies Society[]
+
+  @@unique([city, areaName])
+}
+
+model Society {
+  id           Int         @id @default(autoincrement())
+  name         String
+  city         String      @default("Mumbai")
+  areaName     String
+  buildingName String      @default("Tower A")
+  wing         String      @default("A-Wing")
+  totalFlats   Int         @default(120)
+  areaId       Int?
+  area         AreaMaster? @relation(fields: [areaId], references: [id])
+  partners     Partner[]
+  leads        Lead[]
+  createdAt    DateTime    @default(now())
+}
+
+model Partner {
+  id                 Int       @id @default(autoincrement())
+  partnerCode        String    @unique
+  name               String
+  email              String?
+  phone              String    @unique
+  company            String?
+  societyId          Int?
+  society            Society?  @relation(fields: [societyId], references: [id])
+  societyName        String?
+  buildingWing       String?
+  experienceYears    Int       @default(1)
+  language           String    @default("hi")
+  mobileOtpVerified  Boolean   @default(false)
+  whatsappVerified   Boolean   @default(false)
+  securityIdUploaded Boolean   @default(false)
+  securityIdKey      String?
+  selfieUploaded     Boolean   @default(false)
+  selfieKey          String?
+  societyVerified    Boolean   @default(false)
+  experienceVerified Boolean   @default(false)
+  verificationScore  Int       @default(0)
+  tier               String    @default("Bronze")
+  status             String    @default("Pending")
+  totalCommission    Float     @default(0)
+  avatarClass        String    @default("avatar-sky")
+  registeredByUserId Int?
+  registeredBy       User?     @relation("RegisteredBy", fields: [registeredByUserId], references: [id])
+  joinedOn           DateTime  @default(now())
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  leads       Lead[]
+  commissions Commission[]
+  payouts     Payout[]
+}
+
+model Lead {
+  id                   Int       @id @default(autoincrement())
+  leadCode             String    @unique
+  leadType             String    @default("Property")
+  name                 String
+  email                String?
+  phone                String
+  company              String?
+  source               String    @default("Website")
+  status               String    @default("New")
+  propertyType         String?
+  requirement          String?
+  budgetOrRent         String?
+  loanType             String?
+  loanAmount           Float?
+  societyId            Int?
+  society              Society?  @relation(fields: [societyId], references: [id])
+  societyName          String?
+  flatWing             String?
+  notes                String?
+  followUpDate         DateTime?
+  isDuplicate          Boolean   @default(false)
+  duplicateOfLeadId    Int?
+  partnerId            Int?
+  partner              Partner?  @relation(fields: [partnerId], references: [id])
+  assignedTelecallerId Int?
+  assignedTelecaller   User?     @relation("TelecallerLeads", fields: [assignedTelecallerId], references: [id])
+  assignedExecutiveId  Int?
+  assignedExecutive    User?     @relation("ExecutiveLeads", fields: [assignedExecutiveId], references: [id])
+  avatarClass          String    @default("avatar-sky")
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  activities       LeadActivity[]
+  siteVisits       SiteVisit[]
+  loanApplications LoanApplication[]
+  commissions      Commission[]
+}
+
+model LeadActivity {
+  id         Int      @id @default(autoincrement())
+  leadId     Int
+  lead       Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actorName  String
+  action     String
+  fromStatus String?
+  toStatus   String?
+  notes      String?
+  createdAt  DateTime @default(now())
+}
+
+model SiteVisit {
+  id          Int      @id @default(autoincrement())
+  leadId      Int
+  lead        Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  executiveId Int?
+  scheduledAt DateTime
+  status      String   @default("Scheduled")
+  photosCount Int      @default(0)
+  photosJson  String?
+  feedback    String?
+  dealValue   Float?
+  createdAt   DateTime @default(now())
+}
+
+model LoanApplication {
+  id                 Int      @id @default(autoincrement())
+  leadId             Int
+  lead               Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  executiveId        Int?
+  bankName           String   @default("HDFC Bank")
+  loanType           String   @default("Home Loan")
+  amountRequested    Float    @default(0)
+  amountSanctioned   Float?
+  idProofStatus      String   @default("Pending")
+  addressProofStatus String   @default("Pending")
+  incomeProofStatus  String   @default("Pending")
+  propertyDocsStatus String   @default("Pending")
+  docsJson           String?
+  stage              String   @default("Applications")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model Commission {
+  id             Int       @id @default(autoincrement())
+  leadId         Int?
+  lead           Lead?     @relation(fields: [leadId], references: [id])
+  partnerId      Int?
+  partner        Partner?  @relation(fields: [partnerId], references: [id])
+  partnerName    String
+  dealName       String
+  dealType       String    @default("Property Sale")
+  dealValue      Float     @default(0)
+  ratePercent    Float     @default(1)
+  amount         Float     @default(0)
+  status         String    @default("Pending")
+  payoutId       Int?
+  payout         Payout?   @relation(fields: [payoutId], references: [id])
+  avatarClass    String    @default("avatar-sky")
+  commissionDate DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
+model Payout {
+  id             Int          @id @default(autoincrement())
+  payoutCode     String       @unique
+  partnerId      Int?
+  partner        Partner?     @relation(fields: [partnerId], references: [id])
+  partnerName    String
+  amount         Float
+  mode           String       @default("UPI")
+  transactionRef String?
+  status         String       @default("Generated")
+  paidAt         DateTime?
+  createdAt      DateTime     @default(now())
+  commissions    Commission[]
+}
+
+model BotFlow {
+  id            Int      @id @default(autoincrement())
+  name          String
+  flowType      String   @default("Registration")
+  status        String   @default("Draft")
+  version       Int      @default(1)
+  nodesJson     String
+  templatesJson String   @default("{}")
+  updatedBy     String   @default("Super Admin")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  message   String
+  eventType String   @default("SYSTEM")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+model AuditLog {
+  id           Int      @id @default(autoincrement())
+  userId       Int?
+  user         User?    @relation(fields: [userId], references: [id])
+  userEmail    String?
+  role         String?
+  action       String
+  entity       String
+  entityId     String?
+  oldValueJson String?
+  newValueJson String?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+}
+
+model WorkspaceSetting {
+  id        Int      @id @default(autoincrement())
+  key       String   @unique
+  valueJson String
+  updatedAt DateTime @updatedAt
+}
